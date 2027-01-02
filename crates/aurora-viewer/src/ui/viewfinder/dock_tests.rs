@@ -57,6 +57,7 @@ fn the_saved_names_do_not_change() {
             "filters",
             "camera-presets",
             "poser",
+            "chat",
             "inventory",
             "edit",
             "help"
@@ -66,15 +67,20 @@ fn the_saved_names_do_not_change() {
 
 #[test]
 fn the_dock_folds_in_two_when_the_window_is_too_short() {
-    // a column of 12 is 726 points tall, of 15, 888
-    assert_eq!(dock_columns(888.0, 15), 1);
-    assert_eq!(dock_columns(887.0, 15), 2);
-    assert_eq!(dock_columns(726.0, 12), 1);
-    assert_eq!(dock_columns(725.0, 12), 2);
+    // a column of 12 is 726 points tall, of 15, 888; its buttons come closer
+    // first, down to 678 and 828
+    assert_eq!(dock_layout(888.0, 15), (1, DOCK_GAP));
+    assert_eq!(dock_layout(887.0, 15), (1, 9.0));
+    assert_eq!(dock_layout(828.0, 15), (1, DOCK_GAP_LEAST));
+    assert_eq!(dock_layout(827.0, 15), (2, DOCK_GAP));
+    assert_eq!(dock_layout(2000.0, 12), (1, DOCK_GAP));
+    assert_eq!(dock_layout(678.0, 12), (1, DOCK_GAP_LEAST));
+    assert_eq!(dock_layout(677.0, 12), (2, DOCK_GAP));
     let all = Prefs::default();
     let on = |height, tool| columns_on(screen(height), &all, tool, tool);
-    assert_eq!(on(1004.0, DockTool::Closed), 1);
-    assert_eq!(on(1003.0, DockTool::Closed), 2);
+    assert_eq!(on(1000.0, DockTool::Closed), 1, "maximized on a 1080p screen");
+    assert_eq!(on(994.0, DockTool::Closed), 1);
+    assert_eq!(on(993.0, DockTool::Closed), 2);
     assert_eq!(on(864.0, DockTool::Closed), 2, "a 1080p screen at 125 %");
     assert_eq!(on(864.0, DockTool::Absent), 1);
 }
@@ -222,6 +228,8 @@ struct Run {
     panel: SnapshotUi,
     inventory: DockTool,
     edit: DockTool,
+    chat: bool,
+    unread: usize,
     out: Vec<Out>,
     time: f64,
     texts: Vec<(String, Rect)>,
@@ -241,6 +249,8 @@ impl Run {
             panel: SnapshotUi::default(),
             inventory: DockTool::Closed,
             edit: DockTool::Closed,
+            chat: false,
+            unread: 0,
             out: Vec::new(),
             time: 0.0,
             texts: Vec::new(),
@@ -263,6 +273,8 @@ impl Run {
             isolating: false,
             inventory: self.inventory,
             edit: self.edit,
+            chat: self.chat,
+            unread: self.unread,
             menu_key: "Tab",
         };
         self.v.columns = columns_on(self.screen, &self.s.viewfinder, self.inventory, self.edit);
@@ -358,8 +370,8 @@ fn a_right_click_anywhere_on_the_dock_opens_the_menu() {
         ("a button", first),
         ("a gap", gap),
         ("the shutter", run.shutter()),
-        ("Inventory, greyed", run.slot(11)),
-        ("Exit", run.slot(14)),
+        ("Inventory, greyed", run.slot(12)),
+        ("Exit", run.slot(15)),
     ];
     for (what, at) in places {
         let mut run = Run::new(Prefs::default());
@@ -438,10 +450,11 @@ fn the_menu_moves_clear_of_a_second_column_that_comes_back() {
 }
 
 /// The first column short of its buttons starts lower: the second one, whole,
-/// still ends above the bottom bar.
+/// still ends above the bottom bar, in the shortest window too (560 points:
+/// `gpu_recovery.rs`).
 #[test]
 fn the_second_column_stays_above_the_bottom_bar() {
-    for (height, hidden) in [(720.0, 4), (640.0, 5), (620.0, 6), (640.0, 0)] {
+    for (height, hidden) in [(720.0, 4), (640.0, 5), (620.0, 6), (640.0, 0), (592.0, 0), (560.0, 0)] {
         let mut run = Run::new(hiding(&DockButton::ALL[..hidden]));
         run.screen = screen(height);
         run.idle();
@@ -538,8 +551,31 @@ fn hidden_buttons_leave_the_others_in_order() {
     assert!(run.v.looks && !run.v.isolate);
     run.left(run.slot(8));
     run.left(run.slot(9));
+    run.left(run.slot(10));
+    run.left(run.slot(12));
+    assert_eq!(run.out, [Out::Poser, Out::Chat, Out::Inventory, Out::Exit]);
+}
+
+/// The chat's button counts the unread messages on its corner, and goes with
+/// its count when hidden.
+#[test]
+fn the_chat_button_counts_the_unread_messages() {
+    let mut run = Run::new(Prefs::default());
+    let counted = |run: &Run| run.texts.iter().find(|(text, _)| text == "3").map(|(_, at)| *at);
+    run.idle();
+    let button = Rect::from_center_size(run.slot(11), Vec2::splat(DOCK_SIDE));
+    let over = |run: &Run| run.texts.iter().any(|(_, at)| button.expand(6.0).contains_rect(*at));
+    assert!(!over(&run), "nothing waits: no count, not even 0");
+    run.unread = 3;
+    run.idle();
+    let count = counted(&run).expect("the count");
+    assert!(button.expand(6.0).contains_rect(count), "{count:?} on {button:?}");
+    assert!(count.center().x > button.center().x && count.center().y < button.center().y);
     run.left(run.slot(11));
-    assert_eq!(run.out, [Out::Poser, Out::Inventory, Out::Exit]);
+    assert_eq!(run.out, [Out::Chat]);
+    run.s.viewfinder = hiding(&[DockButton::Chat]);
+    run.idle();
+    assert!(counted(&run).is_none());
 }
 
 #[test]
@@ -561,7 +597,7 @@ fn show_all_brings_every_button_back() {
 fn a_locked_tool_is_greyed_and_its_switch_works() {
     let mut run = Run::new(Prefs::default());
     run.inventory = DockTool::Blocked;
-    run.left(run.slot(11));
+    run.left(run.slot(12));
     assert!(run.out.is_empty(), "a greyed button takes no click");
     run.right(run.slot(0));
     run.left(run.name(DockButton::Inventory).expect("listed"));
@@ -571,12 +607,14 @@ fn a_locked_tool_is_greyed_and_its_switch_works() {
     assert_eq!(run.hidden(), ["inventory"]);
 }
 
-/// The outfit's square photo mode has neither the inventory nor Edit.
+/// The outfit's square photo mode has neither the chat, the inventory nor
+/// Edit.
 #[test]
 fn absent_tools_are_in_neither_the_dock_nor_the_menu() {
     let all = Prefs::default();
     assert!(!shown(DockButton::Edit, &all, DockTool::Absent, DockTool::Absent));
     assert!(!shown(DockButton::OpenShutter, &all, DockTool::Absent, DockTool::Absent));
+    assert!(!shown(DockButton::Chat, &all, DockTool::Absent, DockTool::Absent));
     let mut run = Run::new(all);
     (run.inventory, run.edit) = (DockTool::Absent, DockTool::Absent);
     run.idle();

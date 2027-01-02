@@ -144,6 +144,21 @@ interface shows again.
 Messages and the other notices wait too, and come out when you leave the photo
 mode.
 
+## Chat
+
+The dock's speech-bubbles button opens **Conversations** over the picture, and
+closes it: answer the people you photograph without losing the shot. It counts
+the messages you have not read. The usual shortcuts do the same (**Ctrl+T** for
+Conversations, **Ctrl+H** for Nearby Chat).
+
+- While you type, **Enter** sends your line and the viewfinder's keys are
+  letters. Click the picture to give them back to the viewfinder.
+- **Escape** closes the chat before it leaves the photo mode.
+- The chat is never in the photo.
+- The photo mode opens with a clear view, even if Conversations was open. It is
+  as you left it when the photo mode ends.
+- On a second screen, Conversations stays usable during the shoot.
+
 ## Free camera
 
 Enable **Free camera** to move the camera with the movement keys while your

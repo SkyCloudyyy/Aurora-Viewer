@@ -9633,6 +9633,7 @@ photo-vf-destination-tip = Destination : disque, inventaire ou profil (un clic p
 photo-vf-quality-tip = Qualité photo : tout au mieux pour la photo (un clic pour basculer)
 photo-vf-hud-tip = Les HUD à l'écran et sur la photo (un clic pour basculer)
 photo-vf-poser-tip = Poseur : poser l'avatar sans quitter le cadrage
+photo-vf-chat-tip = Conversations : discuter sans quitter le cadrage. Elles ne sont jamais sur la photo
 photo-vf-inventory-tip = Inventaire : changer de tenue ou ajouter un objet sans quitter le cadrage
 photo-vf-inventory-blocked-tip = Votre inventaire est verrouillé par une restriction (RLVa)
 photo-vf-edit-tip = Éditer : déplacer des objets et ce que vous portez sans quitter le cadrage

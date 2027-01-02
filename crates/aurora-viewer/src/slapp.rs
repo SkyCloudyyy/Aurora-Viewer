@@ -196,7 +196,7 @@ pub enum AppLink {
 
 impl AppLink {
     /// It opens a window of the viewer's, which the photo mode does not draw
-    /// (`App::photo_window_waits`).
+    /// (`App::photo_window_waits`; but for the chat's: `App::photo_link_waits`).
     pub fn opens_window(&self) -> bool {
         match self {
             // (a block is done at once; lifting one asks: `App::run_agent_verb`)

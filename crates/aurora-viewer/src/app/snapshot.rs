@@ -666,6 +666,8 @@ pub(super) struct Snapshots {
     pub(super) isolation_aside: Option<snapshot::isolate::Isolation>,
     /// The inventory asked for over the picture (`app::photo_inventory`).
     pub(super) inventory_over: super::photo_inventory::PhotoInventory,
+    /// The chat asked for over the picture (`app::photo_chat`).
+    pub(super) chat_over: super::photo_chat::PhotoChat,
     /// The Build tools over it (app/photo_edit.rs).
     pub(super) edit: super::photo_edit::PhotoEdit,
 }
@@ -1092,6 +1094,8 @@ struct DemoViewfinder {
     poser: bool,
     /// The inventory opened over it (the dock's Inventory, #2349).
     inventory: bool,
+    /// `chat`: the chat over the picture (app/photo_chat.rs).
+    chat: bool,
     /// Edit on, with an object selected (the dock's Edit).
     edit: bool,
     /// The dock's right-click menu open.
@@ -1301,6 +1305,7 @@ impl Default for Snapshots {
             isolate_hover: None,
             isolation_aside: None,
             inventory_over: Default::default(),
+            chat_over: Default::default(),
             edit: Default::default(),
         }
     }
@@ -3103,6 +3108,7 @@ impl App {
         }
         let (full_frame, facts) = (self.photo_full_frame(), self.photo_inventory_facts());
         self.snapshots.inventory_over.follow(full_frame, facts);
+        self.photo_chat_follow(full_frame);
         self.photo_edit_follow();
         if !full_frame {
             crate::ui::widgets::end_photo_windows(&self.egui_ctx);
@@ -4019,11 +4025,12 @@ LUT_3D_SIZE {n}
             ));
             let editing = self.photo_editing();
             let inventory = self.snapshots.inventory_over.keeps_full_frame();
+            let chat = self.snapshots.chat_over.keeps_full_frame();
             let edit = self.snapshots.edit.keeps_full_frame(editing);
             // (a menu or a dialog over the picture, the region restart's for
             // one, is drawn after this: the press closes it alone)
             let menu = crate::ui::menu::menu_or_dialog_open(ctx);
-            if !inventory && !edit && !menu && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if !inventory && !chat && !edit && !menu && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.snapshots.ui.full_frame = false;
             }
         } else if self.panels.snapshot {
@@ -4228,9 +4235,9 @@ LUT_3D_SIZE {n}
     /// Escape leaves the full-frame view, then brings the free camera back,
     /// instead of resetting the camera. In the viewfinder: the dock's
     /// right-click menu closes, before what Edit shows, then a menu open
-    /// closes, then the selection, Edit and the inventory over the picture,
-    /// the free camera comes
-    /// back, the first person view ends, then the photo mode closes.
+    /// closes, then the selection, Edit, the chat and the inventory over the
+    /// picture, the free camera comes back, the first person view ends, then
+    /// the photo mode closes.
     pub(super) fn photo_escape(&mut self) -> bool {
         // (again here for a key other than Escape bound to this)
         if self.dock_menu_escape() {
@@ -4265,6 +4272,8 @@ LUT_3D_SIZE {n}
                 v.open_shutter = false;
             } else if self.photo_edit_escape() {
                 // Edit's own steps, or the selection's
+            } else if self.photo_chat_escape() {
+                // the chat over the picture closes first
             } else if self.snapshots.inventory_over.escape() {
                 // the inventory over the picture closes, the shot stays
             } else if self.camera.free().is_some() {
@@ -4281,7 +4290,7 @@ LUT_3D_SIZE {n}
             if self.photo_edit_escape() {
                 return true;
             }
-            if self.snapshots.inventory_over.escape() {
+            if self.photo_chat_escape() || self.snapshots.inventory_over.escape() {
                 return true;
             }
             self.snapshots.ui.full_frame = false;
@@ -5013,6 +5022,7 @@ LUT_3D_SIZE {n}
                     },
                     poser: has("poser"),
                     inventory: has("inventory"),
+                    chat: has("chat"),
                     edit: has("edit"),
                     dock_menu: has("dockmenu"),
                     interface: has("interface"),
@@ -5194,6 +5204,13 @@ LUT_3D_SIZE {n}
                 self.snapshots.quality_ask = v.quality_warning.then_some(QualityAsk::First);
             }
         }
+        // the dock's chat button, once the photo mode has begun
+        if self.frame_count == 604 && demo.viewfinder.as_ref().is_some_and(|v| v.chat) {
+            self.photo_chat_toggle();
+        }
+        let Some(demo) = self.snapshots.demo.as_ref() else {
+            return;
+        };
         // Edit pressed once the photo mode has begun, then an object clicked
         if self.frame_count == 604 && demo.viewfinder.as_ref().is_some_and(|v| v.edit) {
             self.photo_edit_demo();

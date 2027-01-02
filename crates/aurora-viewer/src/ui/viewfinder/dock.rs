@@ -47,6 +47,7 @@ pub(super) enum DockButton {
     Looks,
     Presets,
     Poser,
+    Chat,
     Inventory,
     Edit,
     Help,
@@ -59,7 +60,7 @@ const ABOVE: usize = 7;
 
 impl DockButton {
     /// In the dock's order.
-    pub const ALL: [DockButton; 14] = [
+    pub const ALL: [DockButton; 15] = [
         DockButton::Menu,
         DockButton::Drawer,
         DockButton::Display,
@@ -71,6 +72,7 @@ impl DockButton {
         DockButton::Looks,
         DockButton::Presets,
         DockButton::Poser,
+        DockButton::Chat,
         DockButton::Inventory,
         DockButton::Edit,
         DockButton::Help,
@@ -90,6 +92,7 @@ impl DockButton {
             DockButton::Looks => "filters",
             DockButton::Presets => "camera-presets",
             DockButton::Poser => "poser",
+            DockButton::Chat => "chat",
             DockButton::Inventory => "inventory",
             DockButton::Edit => "edit",
             DockButton::Help => "help",
@@ -110,6 +113,7 @@ impl DockButton {
             DockButton::Looks => tr!("photo-looks"),
             DockButton::Presets => tr!("camera-presets"),
             DockButton::Poser => tr!("poser-title"),
+            DockButton::Chat => tr!("common-conversations"),
             DockButton::Inventory => tr!("photo-vf-dock-inventory"),
             DockButton::Edit => tr!("photo-vf-dock-edit"),
             DockButton::Help => tr!("common-help"),
@@ -130,6 +134,7 @@ impl DockButton {
             DockButton::Looks => "color-filter",
             DockButton::Presets => "bookmark-filled",
             DockButton::Poser => "wand",
+            DockButton::Chat => "messages-filled",
             DockButton::Inventory => "briefcase-filled",
             DockButton::Edit => "pointer-filled",
             DockButton::Help => "help-circle-filled",
@@ -154,6 +159,10 @@ pub(super) struct Tools<'a> {
     pub isolating: bool,
     pub inventory: DockTool,
     pub edit: DockTool,
+    /// The chat shows over the picture, or is live on another screen.
+    pub chat: bool,
+    /// The unread messages, as on the Conversations button.
+    pub unread: usize,
     /// The quick menu's keys.
     pub menu_key: &'a str,
 }
@@ -177,6 +186,7 @@ impl Tools<'_> {
             DockButton::Looks => tr!("photo-looks-tip"),
             DockButton::Presets => tr!("camera-presets-tip"),
             DockButton::Poser => tr!("photo-vf-poser-tip"),
+            DockButton::Chat => tr!("photo-vf-chat-tip"),
             DockButton::Inventory if blocked => tr!("photo-vf-inventory-blocked-tip"),
             DockButton::Inventory => tr!("photo-vf-inventory-tip"),
             DockButton::Edit if blocked => tr!("photo-vf-edit-blocked-tip"),
@@ -191,8 +201,8 @@ fn tool(b: DockButton, inventory: DockTool, edit: DockTool) -> DockTool {
     match b {
         DockButton::Inventory => inventory,
         DockButton::Edit => edit,
-        // (nor is an outfit's square picture painted in)
-        DockButton::OpenShutter if edit == DockTool::Absent => DockTool::Absent,
+        // (nor is an outfit's square picture painted in, or talked over)
+        DockButton::OpenShutter | DockButton::Chat if edit == DockTool::Absent => DockTool::Absent,
         _ => DockTool::Closed,
     }
 }
@@ -227,6 +237,16 @@ impl Viewfinder {
         out: &mut Vec<Out>,
     ) {
         let one = self.columns < 2;
+        // (the second column's buttons, Exit with them)
+        let buttons = 1 + DockButton::ALL[ABOVE..]
+            .iter()
+            .filter(|&&b| shown(b, &s.viewfinder, tools.inventory, tools.edit))
+            .count();
+        let gap = if one {
+            layout_on(screen, &s.viewfinder, tools.inventory, tools.edit).1
+        } else {
+            second_gap(screen, buttons)
+        };
         let first = egui::Area::new(Id::unique("vf_dock"))
             .order(Order::Foreground)
             .fade_in(false)
@@ -234,7 +254,7 @@ impl Viewfinder {
             .fixed_pos(Pos2::new(screen.right() - 20.0, screen.center().y))
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.spacing_mut().item_spacing.y = DOCK_GAP;
+                    ui.spacing_mut().item_spacing.y = gap;
                     self.dock_buttons(ui, p, &DockButton::ALL[..ABOVE], s, panel, tools, out);
                     ui.add_space(SHUTTER_ROOM);
                     self.shutter_button(ui, p, out);
@@ -247,11 +267,7 @@ impl Viewfinder {
             .response;
         let mut asked = right_clicked(&first);
         if !one {
-            let buttons = 1 + DockButton::ALL[ABOVE..]
-                .iter()
-                .filter(|&&b| shown(b, &s.viewfinder, tools.inventory, tools.edit))
-                .count();
-            let top = second_top(screen, first.rect.top(), buttons);
+            let top = second_top(screen, first.rect.top(), buttons, gap);
             let second = egui::Area::new(Id::unique("vf_dock_scene"))
                 .order(Order::Foreground)
                 .fade_in(false)
@@ -259,7 +275,7 @@ impl Viewfinder {
                 .fixed_pos(Pos2::new(screen.right() - 20.0 - SHUTTER_SIDE - DOCK_GAP, top))
                 .show(ctx, |ui| {
                     ui.vertical_centered(|ui| {
-                        ui.spacing_mut().item_spacing.y = DOCK_GAP;
+                        ui.spacing_mut().item_spacing.y = gap;
                         self.dock_scene(ui, p, s, panel, tools, out);
                     });
                 })
@@ -303,8 +319,14 @@ impl Viewfinder {
             }
             let enabled = tools.tool(b) != DockTool::Blocked;
             let lit = self.lit(b, s, panel, tools);
-            if dock_button_if(ui, p, b.face(), &tools.tip(b), lit, enabled) {
+            let button = dock_button(ui, p, b.face(), &tools.tip(b), lit, enabled);
+            if button.clicked() {
                 self.press(b, s, panel, out);
+            }
+            if b == DockButton::Chat && tools.unread > 0 {
+                // on the button's corner, as the bars' counts
+                let corner = button.rect.right_top() + Vec2::new(4.0, -4.0);
+                crate::ui::widgets::unread_count(ui.painter(), p, corner, tools.unread, crate::ui::widgets::CountSize::List);
             }
         }
     }
@@ -323,6 +345,7 @@ impl Viewfinder {
             DockButton::Looks => self.looks || !s.looks.is_empty(),
             DockButton::Presets => self.presets,
             DockButton::Poser => tools.posing,
+            DockButton::Chat => tools.chat,
             DockButton::Inventory | DockButton::Edit => tools.tool(b) == DockTool::Open,
             DockButton::Help => self.help,
         }
@@ -383,6 +406,8 @@ impl Viewfinder {
             // the toolbar's Poser, the interface being hidden: pose the
             // avatar without leaving the shot
             DockButton::Poser => out.push(Out::Poser),
+            // the toolbar's Conversations: answer whom one photographs
+            DockButton::Chat => out.push(Out::Chat),
             // the toolbar's Inventory: change clothes or add an item
             // without leaving the shot
             DockButton::Inventory => out.push(Out::Inventory),
@@ -522,8 +547,11 @@ enum Face<'a> {
 
 /// The side of a dock button.
 pub(crate) const DOCK_SIDE: f32 = 44.0;
-/// Between two of the dock's buttons.
+/// Between two of the dock's buttons, and the least it narrows to before the
+/// dock folds in two: one column still in a maximized window on a 1080p
+/// screen.
 const DOCK_GAP: f32 = 10.0;
+const DOCK_GAP_LEAST: f32 = 6.0;
 /// The shutter's button, and the room above and under it.
 pub(super) const SHUTTER_SIDE: f32 = 66.0;
 const SHUTTER_ROOM: f32 = 6.0;
@@ -531,18 +559,33 @@ const SHUTTER_ROOM: f32 = 6.0;
 /// sharp zone's text, at the dock's side.
 const DOCK_CLEAR: f32 = 58.0;
 
-/// The dock's columns, for `buttons` in `room` points of height: a second
-/// one, left of the shutter's, when one is too tall (a 1080p screen at 125 %).
-fn dock_columns(room: f32, buttons: usize) -> usize {
-    let height = buttons as f32 * (DOCK_SIDE + DOCK_GAP) + SHUTTER_SIDE + 2.0 * SHUTTER_ROOM;
-    if height <= room { 1 } else { 2 }
+/// The dock's columns and the gap between its buttons, for `buttons` in
+/// `room` points of height: closer to each other first, then a second column,
+/// left of the shutter's, when one is too tall (a 1080p screen at 125 %).
+fn dock_layout(room: f32, buttons: usize) -> (usize, f32) {
+    let gap = ((room - SHUTTER_SIDE - 2.0 * SHUTTER_ROOM) / buttons as f32 - DOCK_SIDE).floor();
+    if gap >= DOCK_GAP_LEAST {
+        (1, gap.min(DOCK_GAP))
+    } else {
+        (2, DOCK_GAP)
+    }
 }
 
-/// The top of the second column of `buttons`: in line with the first one's
-/// (`first`), higher when that one, short of hidden buttons, starts too low
-/// for it.
-fn second_top(screen: Rect, first: f32, buttons: usize) -> f32 {
-    let height = buttons as f32 * (DOCK_SIDE + DOCK_GAP) - DOCK_GAP;
+/// Between two buttons of the two columns, for `buttons` in the second one,
+/// the taller: closer to each other in the shortest windows, clear of the top
+/// bar.
+fn second_gap(screen: Rect, buttons: usize) -> f32 {
+    let room = screen.height() - 2.0 * DOCK_CLEAR - buttons as f32 * DOCK_SIDE;
+    (room / buttons.saturating_sub(1).max(1) as f32)
+        .floor()
+        .clamp(DOCK_GAP_LEAST, DOCK_GAP)
+}
+
+/// The top of the second column of `buttons`, `gap` apart: in line with the
+/// first one's (`first`), higher when that one, short of hidden buttons,
+/// starts too low for it.
+fn second_top(screen: Rect, first: f32, buttons: usize, gap: f32) -> f32 {
+    let height = buttons as f32 * (DOCK_SIDE + gap) - gap;
     first.min(screen.bottom() - DOCK_CLEAR - height)
 }
 
@@ -564,10 +607,15 @@ pub(super) fn histogram_place(screen: Rect, columns: usize) -> Rect {
     Rect::from_min_size(Pos2::new(dock_left(screen, columns) - size.x, screen.top() + 52.0), size)
 }
 
-/// The dock's columns on this `screen`: the buttons really shown, and Exit.
-pub(super) fn columns_on(screen: Rect, prefs: &Prefs, inventory: DockTool, edit: DockTool) -> usize {
+/// `dock_layout` on this `screen`: the buttons really shown, and Exit.
+fn layout_on(screen: Rect, prefs: &Prefs, inventory: DockTool, edit: DockTool) -> (usize, f32) {
     let buttons = DockButton::ALL.into_iter().filter(|&b| shown(b, prefs, inventory, edit)).count() + 1;
-    dock_columns(screen.height() - 2.0 * DOCK_CLEAR, buttons)
+    dock_layout(screen.height() - 2.0 * DOCK_CLEAR, buttons)
+}
+
+/// The dock's columns on this `screen`.
+pub(super) fn columns_on(screen: Rect, prefs: &Prefs, inventory: DockTool, edit: DockTool) -> usize {
+    layout_on(screen, prefs, inventory, edit).0
 }
 
 /// The room of the windows over the picture (the poser's, the inventory's…):
@@ -670,6 +718,10 @@ pub(crate) fn dock_frame(p: &Palette, visuals: &egui::Visuals, margin: i8) -> eg
 /// A 44-point button of the dock; true when clicked. Not `enabled`, it is
 /// greyed, takes no click and its tip says why.
 fn dock_button_if(ui: &mut egui::Ui, p: &Palette, face: Face, tip: &str, on: bool, enabled: bool) -> bool {
+    dock_button(ui, p, face, tip, on, enabled).clicked()
+}
+
+fn dock_button(ui: &mut egui::Ui, p: &Palette, face: Face, tip: &str, on: bool, enabled: bool) -> egui::Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(DOCK_SIDE), sense);
     let alpha = if enabled { 1.0 } else { 0.5 };
@@ -684,7 +736,7 @@ fn dock_button_if(ui: &mut egui::Ui, p: &Palette, face: Face, tip: &str, on: boo
         }
     }
     keep_keys(&resp);
-    resp.on_hover_text(tip).clicked()
+    resp.on_hover_text(tip)
 }
 
 #[cfg(test)]

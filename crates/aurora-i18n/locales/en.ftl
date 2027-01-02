@@ -9619,6 +9619,7 @@ photo-vf-destination-tip = Destination: disk, inventory or profile feed (a click
 photo-vf-quality-tip = Photo quality: everything at its best for the photo (a click to switch)
 photo-vf-hud-tip = HUDs on screen and on the photo (a click to switch)
 photo-vf-poser-tip = Poser: pose the avatar without leaving the viewfinder
+photo-vf-chat-tip = Conversations: chat without leaving the viewfinder. They are never in the photo
 photo-vf-inventory-tip = Inventory: change what you wear or add an item without leaving the viewfinder
 photo-vf-inventory-blocked-tip = Your inventory is locked by a restriction (RLVa)
 photo-vf-edit-tip = Edit: move objects and what you wear without leaving the viewfinder

@@ -9487,6 +9487,7 @@ photo-vf-destination-tip = 保存先：ディスク、インベントリ、プ�
 photo-vf-quality-tip = 写真品質：写真のためにすべてを最高に（クリックで切り替え）
 photo-vf-hud-tip = 画面上と写真のＨＵＤ（クリックで切り替え）
 photo-vf-poser-tip = ポーザー：構図を保ったままアバターにポーズを付けます
+photo-vf-chat-tip = 会話：構図を保ったままチャットできます。写真には写りません
 photo-vf-inventory-tip = インベントリ：構図を保ったまま着替えやアイテムの追加ができます
 photo-vf-inventory-blocked-tip = インベントリは制限（ＲＬＶａ）によりロックされています
 photo-vf-edit-tip = 編集：構図を保ったままオブジェクトや着用品を動かせます

@@ -79,7 +79,11 @@ impl App {
                 self.world.conversation_hint(id, aurora_i18n::tr!("ui-chat-share-drag-here"));
             }
         }
-        ui::widgets::show_floater(&self.egui_ctx, "inventory", &mut self.panels.inventory);
+        if self.photo_full_frame() {
+            self.photo_inventory_show();
+        } else {
+            ui::widgets::show_floater(&self.egui_ctx, "inventory", &mut self.panels.inventory);
+        }
     }
 
     /// Open a web link already checked (`open_web_link`) where the browser
@@ -1330,7 +1334,7 @@ impl App {
                 self.teleport_to_location(region, pos);
             }
             CtxAction::AppLink(link) => {
-                if link.opens_window() {
+                if self.photo_link_waits(&link) {
                     self.photo_window_waits();
                 }
                 self.run_app_link(link);

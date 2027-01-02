@@ -234,6 +234,9 @@ pub struct Frame<'a> {
     /// The dock's Inventory and Edit buttons.
     pub inventory: DockTool,
     pub edit: DockTool,
+    /// The dock's chat button: on, and the unread messages it counts.
+    pub chat: bool,
+    pub unread: usize,
     /// The session's photos (`ui::photo_reel`).
     pub reel: &'a crate::ui::photo_reel::ReelView<'a>,
     /// What the light panel's studio lights are placed with; None where
@@ -281,6 +284,8 @@ pub enum Out {
     Preset(Preset),
     /// The poser's window opened or closed (#1389).
     Poser,
+    /// The chat opened over the picture, or closed (#5461).
+    Chat,
     /// The inventory opened over the picture, or closed (#2349).
     Inventory,
     /// The Build tools opened over the picture, or closed.
@@ -836,6 +841,8 @@ impl Viewfinder {
                 isolating: f.isolation.mode != crate::snapshot::isolate::Mode::Off,
                 inventory: f.inventory,
                 edit: f.edit,
+                chat: f.chat,
+                unread: f.unread,
                 menu_key: f.keys.menu,
             };
             self.dock(ctx, p, screen, s, panel, &tools, &mut out);

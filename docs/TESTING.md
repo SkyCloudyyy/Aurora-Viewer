@@ -1200,7 +1200,10 @@ remembered: the log gives `photo quality: warning accepted`), `poser` the poser 
 button: its window, the joints and the gizmo drawn over the viewfinder; a
 click on a joint selects it without moving the AF point), `inventory` the
 inventory opened over it (the dock's briefcase button lit, its window above
-the dock and the bars), `interface` the photo's "Interface" on for the run
+the dock and the bars), `chat` the chat opened over it (the dock's
+speech-bubbles button lit, the Conversations window above the viewfinder,
+its field with the keyboard: Enter sends and takes no photo; the button counts
+the unread messages), `interface` the photo's "Interface" on for the run
 (greyed in the drawer: with `frozen` and `shoot`, the photo saved is the same
 with and without `inventory`), `edit` Edit on over it, one of the plaza's
 objects selected (the dock's pointer button lit, the Build window above the

@@ -286,6 +286,8 @@ simulator's physics.
 - **Pose without leaving the shot**: your HUDs answer clicks in the
   viewfinder, the menus of pose balls, furniture and HUDs open over it, and
   its Poser button poses the avatar over the shot.
+- **Chat during the shoot**: the dock's chat button opens your conversations
+  over the picture and counts the unread messages. They are never in the photo.
 - **Light the shot**: a light button above the shutter opens personal
   lighting, and the sky, water and day cycle can change for the photo only,
   or stay after it.
