@@ -289,7 +289,7 @@ fn delete_needs_confirm(inv: &Inventory, old: Uuid) -> bool {
 /// An item's icon, name and path in `rect`.
 #[allow(clippy::too_many_arguments)]
 fn paint_item(ui: &egui::Ui, p: &Palette, icons: &Icons, rect: egui::Rect, icon: &str, tint: egui::Color32, name: &str, path: &str) {
-    if let Some(icon) = icons.get(icon) {
+    if let Some((icon, tint)) = crate::ui::inventory_theme::resolve(ui.ctx(), icons, icon, 16.0, tint, false, 1.0) {
         ui.painter().image(
             icon.id(),
             egui::Rect::from_min_size(rect.min + egui::vec2(6.0, 5.0), Vec2::splat(16.0)),

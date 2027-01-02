@@ -151,7 +151,23 @@ fn entry_tinted(
     let icon_center = Pos2::new(rect.left() + left + ICON / 2.0, rect.center().y);
     let tint = color.unwrap_or(if selected { p.violet_pale } else { p.muted });
     let size = super::super::category::row_icon_size(icon, ICON);
-    widgets::paint_glyph(ui.painter(), icon, icon_center, size, tint);
+    let themed_name = match icon {
+        "folder-filled" => "Inv_FolderClosed",
+        "trash-filled" => "Inv_TrashClosed",
+        name => name,
+    };
+    if color.is_none()
+        && let Some(texture) = crate::ui::inventory_theme::current_preview(ui.ctx(), themed_name, size)
+    {
+        ui.painter().image(
+            texture.id(),
+            egui::Rect::from_center_size(icon_center, Vec2::splat(size)),
+            egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)),
+            crate::ui::inventory_theme::current_preview_tint(ui.ctx(), tint, 1.0),
+        );
+    } else {
+        widgets::paint_glyph(ui.painter(), icon, icon_center, size, tint);
+    }
     let mut end = rect.right() - 8.0;
     if waiting > 0 {
         let badge = widgets::unread_count(

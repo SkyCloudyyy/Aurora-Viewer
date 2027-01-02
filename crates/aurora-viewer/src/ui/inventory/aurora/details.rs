@@ -203,7 +203,15 @@ fn picture(
         |it| inventory_item_icon(inv, it, p),
     );
     let size = (rect.height() * 0.42).clamp(20.0, 44.0);
-    if let Some(texture) = icons.sized(ui.ctx(), icon, size) {
+    if let Some((texture, tint)) = crate::ui::inventory_theme::resolve(
+        ui.ctx(),
+        icons,
+        icon,
+        size,
+        tint,
+        inv.folders.contains_key(&id) && folder_colors::tint(prefs, id).is_some(),
+        1.0,
+    ) {
         ui.painter().image(
             texture.id(),
             Rect::from_center_size(rect.center(), Vec2::splat(size)),
@@ -308,13 +316,13 @@ pub(super) fn strip(
     body.spacing_mut().item_spacing = Vec2::new(6.0, 2.0);
     let Some(id) = shown else {
         // several entries: what they are, and their actions
-        if let Some(t) = icons.get("Inv_FolderClosed") {
+        if let Some((t, tint)) = crate::ui::inventory_theme::resolve(ui.ctx(), icons, "Inv_FolderClosed", 26.0, p.muted_dim, false, 1.0) {
             ui.painter().rect_filled(picture_rect, ui.visuals().window_corner_radius, p.panel);
             ui.painter().image(
                 t.id(),
                 Rect::from_center_size(picture_rect.center(), Vec2::splat(26.0)),
                 Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)),
-                p.muted_dim,
+                tint,
             );
         }
         body.label(sheet::semibold(

@@ -29,6 +29,7 @@ pub fn page(cx: &mut Cx, tab: usize) {
     match tab {
         0 => font(cx),
         1 => colors(cx),
+        3 => inventory_icons(cx),
         _ => {
             use aurora_i18n::tr;
             let p = cx.p;
@@ -689,6 +690,237 @@ fn system_font_search(ui: &mut egui::Ui, p: &crate::theme::Palette, filter: &mut
         search.request_focus();
     }
     search
+}
+
+fn inventory_icons(cx: &mut Cx) {
+    use crate::ui::inventory_theme as themes;
+    use aurora_i18n::tr;
+    let p = cx.p;
+    cx.group(tr!("inventory-theme-heading"), |cx| {
+        cx.wide().row(
+            tr!("inventory-theme-change"),
+            tr!("inventory-theme-hint"),
+            &field!(inventory_icon_theme),
+            |ui, s| {
+                themes::refresh_if_stale(ui.ctx());
+                let packs = themes::themes(ui.ctx());
+                let mut selected = s.inventory_icon_theme.clone();
+                let name = packs
+                    .iter()
+                    .find(|t| t.id == selected)
+                    .map_or(tr!("inventory-theme-standard"), |t| t.name.as_str());
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt("inventory-theme")
+                        .selected_text(name)
+                        .truncate()
+                        .width(180.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut selected, themes::STANDARD.to_owned(), tr!("inventory-theme-standard"));
+                            for theme in packs.iter() {
+                                ui.selectable_value(&mut selected, theme.id.clone(), &theme.name);
+                            }
+                        });
+                    if widgets::icon_button_sized(ui, &p, "refresh", tr!("inventory-theme-refresh"), true, 26.0) {
+                        themes::refresh(ui.ctx());
+                    }
+                    if widgets::icon_button_sized(ui, &p, "folder-open-filled", tr!("inventory-theme-open-folder"), true, 26.0) {
+                        let root = themes::directory();
+                        if let Err(error) = std::fs::create_dir_all(&root).and_then(|()| crate::logging::open_directory(&root)) {
+                            log::warn!("inventory themes directory: {error}");
+                        }
+                    }
+                });
+                if selected != s.inventory_icon_theme {
+                    s.inventory_icon_theme = selected;
+                    themes::set_current(ui.ctx(), &s.inventory_icon_theme);
+                    true
+                } else {
+                    false
+                }
+            },
+        );
+        cx.wide().row(
+            tr!("inventory-universal-style"),
+            tr!("inventory-universal-hint"),
+            &field!(inventory_universal_ear),
+            |ui, s| {
+                let supported = themes::has_universal_ear(ui.ctx(), &s.inventory_icon_theme);
+                let mut selected = s.inventory_universal_ear;
+                ui.add_enabled_ui(supported, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for (ear, label) in [(false, tr!("inventory-universal-theme")), (true, tr!("inventory-universal-ear"))] {
+                            let texture =
+                                themes::preview_variant(ui.ctx(), &s.inventory_icon_theme, "Inv_Universal", 24.0, ear).or_else(|| {
+                                    (s.inventory_icon_theme == themes::STANDARD && !ear)
+                                        .then(|| crate::ui::icons::global("Inv_Universal"))
+                                        .flatten()
+                                });
+                            if let Some(texture) = texture {
+                                let tint = themes::preview_tint(&s.inventory_icon_theme, standard_tint("Inv_Universal", &p), 1.0);
+                                ui.add(egui::Image::new((texture.id(), egui::Vec2::splat(24.0))).tint(tint));
+                            }
+                            ui.selectable_value(&mut selected, ear, label);
+                        }
+                    });
+                });
+                if !supported {
+                    ui.label(tr!("inventory-universal-unavailable"));
+                }
+                let changed = selected != s.inventory_universal_ear;
+                s.inventory_universal_ear = selected;
+                themes::set_universal_ear(ui.ctx(), selected);
+                changed
+            },
+        );
+        cx.link_as("appearance.inventory_icon_builder").wide().row(
+            tr!("inventory-builder-heading"),
+            tr!("inventory-builder-hint"),
+            &Nothing,
+            |ui, _| {
+                let command = themes::builder_command();
+                let available = command.is_some();
+                let error_id = egui::Id::unique("inventory-builder-launch-error");
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .add_enabled(available, egui::Button::new(tr!("inventory-builder-open")))
+                        .clicked()
+                        && let Some(mut command) = command
+                    {
+                        let failed = match command.spawn() {
+                            Ok(_) => false,
+                            Err(error) => {
+                                log::warn!("inventory icon pack builder: {error}");
+                                true
+                            }
+                        };
+                        ui.data_mut(|d| d.insert_temp(error_id, failed));
+                    }
+                    if !available {
+                        ui.label(tr!("inventory-builder-unavailable"));
+                    } else if ui.data(|d| d.get_temp::<bool>(error_id).unwrap_or(false)) {
+                        ui.label(tr!("inventory-builder-failed"));
+                    }
+                });
+                false
+            },
+        );
+
+        cx.link_as("appearance.inventory_icon_catalog")
+            .below()
+            .row(tr!("inventory-theme-catalog"), "", &Nothing, |ui, s| {
+                let available = ui.available_width().clamp(60.0, 1000.0);
+                ui.vertical(|ui| {
+                    ui.set_width(available);
+                    let mut group = ui
+                        .data(|d| d.get_temp::<usize>(egui::Id::unique("inventory-theme-group")))
+                        .unwrap_or(0)
+                        .min(2);
+                    let mut search = ui
+                        .data(|d| d.get_temp::<String>(egui::Id::unique("inventory-theme-search")))
+                        .unwrap_or_default();
+                    let groups = themes::names();
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, label) in [
+                            tr!("inventory-theme-items"),
+                            tr!("inventory-theme-folders"),
+                            tr!("inventory-theme-links"),
+                        ]
+                        .iter()
+                        .enumerate()
+                        {
+                            ui.selectable_value(&mut group, i, format!("{label} ({})", groups[i].len()));
+                        }
+                        ui.add(
+                            egui::TextEdit::singleline(&mut search)
+                                .hint_text(tr!("inventory-theme-search"))
+                                .desired_width(140.0),
+                        );
+                    });
+                    ui.data_mut(|d| {
+                        d.insert_temp(egui::Id::unique("inventory-theme-group"), group);
+                        d.insert_temp(egui::Id::unique("inventory-theme-search"), search.clone());
+                    });
+                    let term = search.to_lowercase();
+                    let entries: Vec<_> = groups[group].iter().filter(|name| name.to_lowercase().contains(&term)).collect();
+                    let columns = (ui.available_width() / 76.0).floor().clamp(1.0, 12.0) as usize;
+                    let width = ((ui.available_width() - (columns.saturating_sub(1) as f32) * ui.spacing().item_spacing.x)
+                        / columns as f32)
+                        .max(56.0);
+                    for row in entries.chunks(columns) {
+                        ui.horizontal(|ui| {
+                            for name in row {
+                                let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 70.0), egui::Sense::hover());
+                                ui.painter()
+                                    .rect_filled(rect.shrink(1.0), ui.visuals().widgets.inactive.corner_radius, p.field);
+                                let selected = if crate::high_contrast::current() && s.inventory_icon_theme != themes::STANDARD {
+                                    None
+                                } else {
+                                    themes::preview(ui.ctx(), &s.inventory_icon_theme, name, 32.0)
+                                };
+                                let (texture, tint) = if let Some(texture) = selected {
+                                    (
+                                        Some(texture),
+                                        themes::preview_tint(&s.inventory_icon_theme, standard_tint(name, &p), 1.0),
+                                    )
+                                } else {
+                                    (crate::ui::icons::global(name), standard_tint(name, &p))
+                                };
+                                if let Some(texture) = texture {
+                                    ui.painter().image(
+                                        texture.id(),
+                                        egui::Rect::from_center_size(
+                                            egui::pos2(rect.center().x, rect.top() + 24.0),
+                                            egui::Vec2::splat(30.0),
+                                        ),
+                                        egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                                        tint,
+                                    );
+                                }
+                                let raw = name.strip_prefix("Inv_").unwrap_or(name).replace('_', " ");
+                                let mut label = String::new();
+                                let mut lower = false;
+                                for c in raw.chars() {
+                                    if lower && c.is_uppercase() {
+                                        label.push(' ');
+                                    }
+                                    label.push(c);
+                                    lower = c.is_lowercase();
+                                }
+                                let mut job = egui::text::LayoutJob::simple(label, egui::FontId::proportional(10.0), p.ink, width - 6.0);
+                                job.wrap.max_rows = 2;
+                                let galley = ui.painter().layout_job(job);
+                                ui.painter().galley(
+                                    egui::pos2(rect.center().x - galley.size().x / 2.0, rect.top() + 42.0),
+                                    galley,
+                                    p.ink,
+                                );
+                                response.on_hover_text(name.as_str());
+                            }
+                        });
+                    }
+                });
+                false
+            });
+    });
+}
+
+fn standard_tint(name: &str, p: &crate::theme::Palette) -> egui::Color32 {
+    if crate::ui::inventory_theme::group(name) == 1 || name.ends_with("Closed_Link") || name.ends_with("Open_Link") {
+        return p.muted;
+    }
+    let n = name.trim_end_matches("_Link");
+    let (asset, inv) = match n {
+        "Inv_Object" | "Inv_Object_Multi" | "Inv_Mesh" => (6, 6),
+        "Inv_Texture" | "Inv_Snapshot" | "Inv_Material" => (0, 0),
+        "Inv_Clothing" | "Inv_Shirt" | "Inv_Shoe" | "Inv_Socks" | "Inv_Jacket" | "Inv_Gloves" | "Inv_Alpha" | "Inv_Tattoo"
+        | "Inv_Physics" | "Inv_Universal" | "Inv_Pants" | "Inv_Skirt" | "Inv_Underpants" | "Inv_Undershirt" => (5, 5),
+        "Inv_Skin" | "Inv_Hair" | "Inv_Eye" | "Inv_BodyShape" | "Inv_CallingCard" => (13, 13),
+        "Inv_Script" | "Inv_Script_Luau" | "Inv_Sound" | "Inv_Animation" | "Inv_Gesture" => (10, 10),
+        "Inv_Notecard" => (7, 7),
+        "Inv_Landmark" | "Inv_Settings" | "Inv_SettingsSky" | "Inv_SettingsWater" | "Inv_SettingsDay" => (3, 3),
+        _ => (-1, -1),
+    };
+    crate::ui::inventory::item_icon_color(asset, inv, p)
 }
 
 #[cfg(test)]

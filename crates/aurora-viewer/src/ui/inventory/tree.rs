@@ -66,8 +66,9 @@ pub fn folder_icon(type_default: i32, open: bool) -> &'static str {
 /// The type icon of a row: folders in the light accent, items in ink, or
 /// `tint` when given (a state the row shows by its icon).
 pub fn icon(ui: &mut egui::Ui, icons: &Icons, name: &str, p: &Palette, tint: Option<egui::Color32>) {
-    if let Some(t) = icons.get(name) {
-        let tint = tint.unwrap_or(if category::is_folder_icon(name) { p.violet_light } else { p.ink });
+    let native = crate::ui::inventory_theme::group(name) == 1 && tint.is_some();
+    let tint = tint.unwrap_or(if category::is_folder_icon(name) { p.violet_light } else { p.ink });
+    if let Some((t, tint)) = crate::ui::inventory_theme::resolve(ui.ctx(), icons, name, 16.0, tint, native, 1.0) {
         // a folder is drawn larger than the 16-point slot, in the row's
         // height; its slot widens to the folder's own width (5/6 of the
         // icon: Tabler's margins) so it keeps its gap to the caret and label

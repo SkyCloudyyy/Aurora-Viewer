@@ -792,7 +792,7 @@ fn locatable(inv: &crate::world::inventory::Inventory) -> Option<Uuid> {
 }
 
 fn icon(ui: &mut egui::Ui, name: &str, size: f32, color: egui::Color32) {
-    if let Some(t) = icons::global(name) {
+    if let Some((t, color)) = super::inventory_theme::resolve_global(ui.ctx(), name, size, color, 1.0) {
         ui.add(egui::Image::new(&t).fit_to_exact_size(Vec2::splat(size)).tint(color));
     } else {
         ui.add_space(size);
@@ -861,7 +861,7 @@ fn sensed_row(
     }
     let name = super::inventory::item_icon(it.asset_type, it.inv_type, it.flags);
     let color = super::inventory::item_icon_color(it.asset_type, it.inv_type, p);
-    if let Some(t) = icons::global(name) {
+    if let Some((t, color)) = super::inventory_theme::resolve_global(ui.ctx(), name, 16.0, color, 1.0) {
         ui.painter().image(
             t.id(),
             egui::Rect::from_center_size(egui::pos2(rect.left() + 11.0, rect.center().y), Vec2::splat(16.0)),
@@ -915,12 +915,12 @@ fn not_worn_row(ui: &mut egui::Ui, p: &Palette, icon_name: &str, text: &str) {
         Vec2::new(ui.available_width(), super::inventory::AURORA_ROW_HEIGHT),
         egui::Sense::hover(),
     );
-    if let Some(t) = icons::global(icon_name) {
+    if let Some((t, tint)) = super::inventory_theme::resolve_global(ui.ctx(), icon_name, 16.0, p.muted_dim, 0.55) {
         ui.painter().image(
             t.id(),
             egui::Rect::from_center_size(egui::pos2(rect.left() + 11.0, rect.center().y), Vec2::splat(16.0)),
             egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-            p.muted_dim,
+            tint,
         );
     }
     let mut job = egui::text::LayoutJob::single_section(

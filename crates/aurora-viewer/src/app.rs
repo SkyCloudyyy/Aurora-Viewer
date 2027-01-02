@@ -22780,6 +22780,8 @@ impl App {
     }
 
     fn draw_ui(&mut self, ui: &mut egui::Ui, projector: &ui::hud::Projector, renderer: &Renderer) -> UiActions {
+        ui::inventory_theme::set_current(ui.ctx(), &self.settings.inventory_icon_theme);
+        ui::inventory_theme::set_universal_ear(ui.ctx(), self.settings.inventory_universal_ear);
         ui.ctx()
             .data_mut(|data| data.insert_temp(egui::Id::unique("vr-active"), renderer.vr_engaged()));
         // the Avatar Welcome Pack's page, worked out once for the toolbar and the window
@@ -26462,6 +26464,9 @@ impl ApplicationHandler for App {
                     backup.read_files(&crate::settings::config_dir());
                     let logged_in = self.world.login.as_ref().map(|l| l.agent_id);
                     self.options_ui.restore = Some(ui::options::backup::Pending::new(backup, logged_in));
+                }
+                if let Some(theme) = value.strip_prefix("appearance/3:theme=") {
+                    self.settings.inventory_icon_theme = theme.to_owned();
                 }
                 ui::options::demo(&mut self.options_ui, &value);
             }

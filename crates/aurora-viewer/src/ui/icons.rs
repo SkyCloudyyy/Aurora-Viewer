@@ -967,7 +967,7 @@ pub(crate) fn raster(name: &str, px: u32) -> Option<egui::ColorImage> {
     rasterize_svg(svg(name)?, px)
 }
 
-fn rasterize_mask(bytes: &[u8], px: u32, shortcut: bool) -> Option<egui::ColorImage> {
+pub(crate) fn rasterize_mask(bytes: &[u8], px: u32, shortcut: bool) -> Option<egui::ColorImage> {
     // A black shortcut outline knocks out the base glyph. Reading the rendered
     // premultiplied white channel retains that gap and antialiasing in our tinted mask.
     let source = shortcut.then(|| {

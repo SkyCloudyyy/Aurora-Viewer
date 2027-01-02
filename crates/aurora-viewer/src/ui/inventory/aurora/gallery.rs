@@ -690,6 +690,7 @@ fn tile(
         ),
         _ => return,
     };
+    let native = folder.is_some() && folder_colors::tint(prefs, id).is_some();
     let draw_picture = |ui: &egui::Ui, st: &mut InventoryUi| {
         ui.painter().rect_filled(picture, radius, p.field);
         let shown = thumbnail::tile_picture(inv, id);
@@ -702,7 +703,7 @@ fn tile(
                     Vec2::splat(ICON + 4.0),
                 );
                 ui.painter().rect_filled(corner, radius, p.panel.gamma_multiply(0.85));
-                paint_icon(ui, icons, icon, corner.center(), ICON, tint);
+                paint_icon(ui, icons, icon, corner.center(), ICON, tint, native, 1.0);
                 return;
             }
         }
@@ -726,7 +727,16 @@ fn tile(
             // no picture (or not yet): the type's icon, large, as
             // LLThumbnailCtrl's fallback
             let faded = if shown.is_some() { tint.gamma_multiply(0.45) } else { tint };
-            paint_icon(ui, icons, icon, picture.center(), (side * 0.36).max(ICON), faded);
+            paint_icon(
+                ui,
+                icons,
+                icon,
+                picture.center(),
+                (side * 0.36).max(ICON),
+                faded,
+                native,
+                if shown.is_some() { 0.45 } else { 1.0 },
+            );
         }
         if texture.is_some() {
             // the type's icon in the corner, over a plate (a picture still
@@ -736,7 +746,7 @@ fn tile(
                 Vec2::splat(ICON + 4.0),
             );
             ui.painter().rect_filled(corner, radius, p.panel.gamma_multiply(0.85));
-            paint_icon(ui, icons, icon, corner.center(), ICON, tint);
+            paint_icon(ui, icons, icon, corner.center(), ICON, tint, native, 1.0);
         }
     };
     // Renaming: the field in place of the name.
@@ -936,6 +946,7 @@ fn small_tile(
             ui.painter().rect_filled(rect, radius, p.raised);
         }
     };
+    let native = folder.is_some() && folder_colors::tint(prefs, id).is_some();
     let draw_picture = |ui: &egui::Ui, st: &mut InventoryUi| {
         // the card's picture, the type's icon until it has one
         // a folder without a picture borrows one of its items' (a card's
@@ -969,7 +980,7 @@ fn small_tile(
                 if card {
                     ui.painter().rect_filled(picture, radius, p.field);
                 }
-                paint_icon(ui, icons, icon, picture.center(), if card { 24.0 } else { ICON }, tint);
+                paint_icon(ui, icons, icon, picture.center(), if card { 24.0 } else { ICON }, tint, native, 1.0);
             }
         }
     };
@@ -1122,9 +1133,10 @@ fn paint_previews(
     true
 }
 
-fn paint_icon(ui: &egui::Ui, icons: &Icons, name: &str, center: Pos2, size: f32, tint: Color32) {
+#[allow(clippy::too_many_arguments)]
+fn paint_icon(ui: &egui::Ui, icons: &Icons, name: &str, center: Pos2, size: f32, tint: Color32, native: bool, opacity: f32) {
     // sharp up to 256-point tiles at 200%
-    if let Some(texture) = icons.sized(ui.ctx(), name, size) {
+    if let Some((texture, tint)) = crate::ui::inventory_theme::resolve(ui.ctx(), icons, name, size, tint, native, opacity) {
         ui.painter().image(
             texture.id(),
             Rect::from_center_size(center, Vec2::splat(size)),

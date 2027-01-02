@@ -135,8 +135,8 @@ fn background(ui: &egui::Ui, p: &Palette, full: Rect, selected: bool) {
     ui.painter().rect_filled(full, ui.visuals().window_corner_radius, fill);
 }
 
-fn paint_icon(ui: &egui::Ui, icons: &Icons, name: &str, center: Pos2, tint: Color32) {
-    if let Some(texture) = icons.get(name) {
+fn paint_icon(ui: &egui::Ui, icons: &Icons, name: &str, center: Pos2, tint: Color32, native: bool) {
+    if let Some((texture, tint)) = crate::ui::inventory_theme::resolve(ui.ctx(), icons, name, ICON, tint, native, 1.0) {
         ui.painter().image(
             texture.id(),
             Rect::from_center_size(center, Vec2::splat(super::super::category::row_icon_size(name, ICON))),
@@ -538,7 +538,7 @@ pub(in super::super) fn item(
     field.set_clip_rect(Rect::from_x_y_ranges(name_rect.x_range(), rect.y_range()).intersect(ui.clip_rect()));
     if rename_row(&mut field, p, inv, id, st, actions) {
         background(ui, p, full, selected);
-        paint_icon(ui, icons, icon_name, icon_center, tint);
+        paint_icon(ui, icons, icon_name, icon_center, tint, false);
         ui.advance_cursor_after_rect(rect);
         ui.set_opacity(opacity);
         return;
@@ -555,7 +555,7 @@ pub(in super::super) fn item(
     }
     background(ui, p, full, selected);
     focus_ring(ui, p, full, st, id);
-    paint_icon(ui, icons, icon_name, icon_center, tint);
+    paint_icon(ui, icons, icon_name, icon_center, tint, false);
     let permissions = Permissions::inventory(inv, id);
     let hovered = ui.rect_contains_pointer(full) && ui.ctx().dragged_id().is_none();
     let quick = if hovered {
@@ -687,7 +687,7 @@ pub(in super::super) fn folder(
     field.set_clip_rect(Rect::from_x_y_ranges(name_rect.x_range(), rect.y_range()).intersect(ui.clip_rect()));
     if rename_row(&mut field, p, inv, id, st, actions) {
         background(ui, p, full, selected);
-        paint_icon(ui, icons, icon, icon_center, tint);
+        paint_icon(ui, icons, icon, icon_center, tint, folder_colors::tint(prefs, id).is_some());
         ui.advance_cursor_after_rect(rect);
         ui.set_opacity(opacity);
         return;
@@ -718,7 +718,7 @@ pub(in super::super) fn folder(
     }
     background(ui, p, full, selected);
     focus_ring(ui, p, full, st, id);
-    paint_icon(ui, icons, icon, icon_center, tint);
+    paint_icon(ui, icons, icon, icon_center, tint, folder_colors::tint(prefs, id).is_some());
     let caret = (!frame.explorer && branches).then(|| {
         let caret_rect = Rect::from_center_size(caret_center, Vec2::splat(CARET + 4.0));
         let caret = ui.interact(caret_rect, ui.make_persistent_id(("inv_caret", id)), Sense::click());

@@ -817,8 +817,13 @@ fn paint_row(
             .corner_radius(radius)
             .tint(widgets::PICTURE_TINT)
             .paint_at(ui, pic);
-    } else if let Some(t) = icons::global(inventory::item_icon(it.asset_type, it.inv_type, it.flags)) {
-        let tint = inventory::item_icon_color(it.asset_type, it.inv_type, p);
+    } else if let Some((t, tint)) = crate::ui::inventory_theme::resolve_global(
+        ui.ctx(),
+        inventory::item_icon(it.asset_type, it.inv_type, it.flags),
+        22.0,
+        inventory::item_icon_color(it.asset_type, it.inv_type, p),
+        1.0,
+    ) {
         egui::Image::new(&t)
             .tint(tint)
             .paint_at(ui, Rect::from_center_size(pic.center(), Vec2::splat(22.0)));

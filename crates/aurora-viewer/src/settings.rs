@@ -1961,6 +1961,10 @@ pub struct Settings {
     /// teal of the interface (`crate::interface_colors`), each the skin's
     /// by default.
     pub interface_colors: crate::interface_colors::InterfaceColors,
+    /// Local inventory icon theme identifier; standard keeps native artwork.
+    pub inventory_icon_theme: String,
+    /// Prefer the optional Universal ear artwork supplied by the active inventory theme.
+    pub inventory_universal_ear: bool,
     /// Firestorm's camera and movement windows (floater_camera.xml,
     /// floater_moveview.xml) instead of `ui/controls.rs`.
     pub classic_controls: bool,
@@ -3509,6 +3513,8 @@ impl Default for Settings {
             disable_glass: false,
             scroll_bars: crate::scroll_bars::ScrollBars::DEFAULT,
             interface_colors: Default::default(),
+            inventory_icon_theme: crate::ui::inventory_theme::STANDARD.to_owned(),
+            inventory_universal_ear: false,
             classic_controls: false,
             compact_controls: false,
             compact_movement_controls: false,

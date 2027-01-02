@@ -219,12 +219,23 @@ pub(super) fn show(
                         } else if response.hovered() {
                             ui.painter().rect_filled(rect, ui.visuals().window_corner_radius, p.raised);
                         }
-                        if let Some(icon) = icons.get("folder-filled") {
+                        let color = super::folder_colors::tint(prefs, row.id);
+                        let themed = if color.is_none() {
+                            crate::ui::inventory_theme::current_preview(ui.ctx(), "Inv_FolderClosed", 16.0)
+                        } else {
+                            None
+                        };
+                        let (icon, tint) = if let Some(themed) = themed {
+                            (Some(themed), crate::ui::widgets::PICTURE_TINT)
+                        } else {
+                            (icons.get("folder-filled").cloned(), color.unwrap_or(p.muted))
+                        };
+                        if let Some(icon) = icon {
                             ui.painter().image(
                                 icon.id(),
                                 egui::Rect::from_min_size(rect.min + egui::vec2(6.0, 5.0), Vec2::splat(16.0)),
                                 egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0)),
-                                super::folder_colors::tint(prefs, row.id).unwrap_or(p.muted),
+                                tint,
                             );
                         }
                         for (text, offset, size, color) in [

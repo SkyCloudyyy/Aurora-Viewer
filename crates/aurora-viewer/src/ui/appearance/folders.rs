@@ -116,9 +116,17 @@ pub(super) fn header(ui: &mut egui::Ui, p: &Palette, title: &str, count: usize, 
         x += unit;
     }
     let icon = if open.is_some() { "folder-filled" } else { "hanger-2-filled" };
-    if let Some(t) = icons::global(icon) {
+    let themed = open.and_then(|expanded| {
+        crate::ui::inventory_theme::current_preview(ui.ctx(), if expanded { "Inv_FolderOpen" } else { "Inv_FolderClosed" }, ICON)
+    });
+    let (texture, tint) = if let Some(texture) = themed {
+        (Some(texture), widgets::PICTURE_TINT)
+    } else {
+        (icons::global(icon), p.violet_light)
+    };
+    if let Some(t) = texture {
         let at = egui::Rect::from_center_size(egui::pos2(x + ICON / 2.0, row.center().y), Vec2::splat(ICON));
-        painter.image(t.id(), at, uv, p.violet_light);
+        painter.image(t.id(), at, uv, tint);
     }
     x += ICON + 6.0;
     let count = painter.layout_no_wrap(

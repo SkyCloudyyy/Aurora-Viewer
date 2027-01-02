@@ -94,6 +94,7 @@ pub fn tabs(page: Page) -> Vec<&'static str> {
             aurora_i18n::tr!("ui-options-font"),
             aurora_i18n::tr!("ui-options-colors"),
             aurora_i18n::tr!("extra-skin"),
+            aurora_i18n::tr!("common-inventory"),
         ],
         Page::GameControls => game_controls::tabs(),
         Page::Shortcuts => shortcuts::tabs(),
